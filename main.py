@@ -1,222 +1,583 @@
+import pymysql
+import pymysql.cursors
 from datetime import date, time
 from typing import List, Optional
-from fastapi import FastAPI, Depends, HTTPException, Query, status
+from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from sqlalchemy import create_engine, Column, Integer, String, Date, Time
-from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 # ==============================================================================
-# 1. CONFIGURAÇÃO DO BANCO DE DADOS (SQLAlchemy + SQLite)
+# 1. CONFIGURAÇÃO DE CONEXÃO COM O BANCO DE DADOS (MySQL / SQL Workbench)
 # ==============================================================================
 
-# Definição do local e nome do arquivo de banco de dados
-DATABASE_URL = "sqlite:///database.db"
+# Dicionário de configuração para conexão direta ao MySQL
+DB_CONFIG = {
+    "host": "localhost",
+    "port": 3306,
+    "user": "root",
+    "password": "root",
+    "database": "agendamento_barbearia",
+    "cursorclass": pymysql.cursors.DictCursor  # Retorna as linhas do banco como dicionários Python (ex: {"id": 1, "nome": "Corte"})
+}
 
-# Engine de conexão com o SQLite.
-# connect_args={"check_same_thread": False} é necessário para o SQLite no FastAPI,
-# pois o FastAPI pode processar requisições em múltiplas threads concorrentes.
-engine = create_engine(
-    DATABASE_URL, connect_args={"check_same_thread": False}
-)
-
-# Configuração da fábrica de sessões do banco de dados
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
-# Classe base para a criação dos modelos declarativos do SQLAlchemy
-Base = declarative_base()
-
-
-# ==============================================================================
-# 2. MODELO DE BANCO DE DADOS (SQLAlchemy)
-# ==============================================================================
-
-class Agendamento(Base):
+def obter_conexao():
     """
-    Modelo representativo da tabela 'agendamentos' no banco de dados SQLite.
+    Retorna uma nova conexão ativa com o banco de dados MySQL agendamento_barbearia.
     """
-    __tablename__ = "agendamentos"
-
-    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    nome_cliente = Column(String, nullable=False)
-    servico = Column(String, nullable=False)
-    data = Column(Date, nullable=False)
-    horario = Column(Time, nullable=False)
+    return pymysql.connect(**DB_CONFIG)
 
 
-# Criação automática das tabelas no banco de dados SQLite caso ainda não existam.
-# Isso garante que o arquivo 'database.db' seja gerado no primeiro boot da aplicação.
-Base.metadata.create_all(bind=engine)
+def formatar_horario_registro(reg):
+    """
+    O PyMySQL retorna campos do tipo TIME no MySQL como datetime.timedelta.
+    Esta função converte esses objetos para datetime.time para que o Pydantic consiga validar corretamente.
+    """
+    if reg and "horario" in reg:
+        from datetime import timedelta, time
+        val = reg["horario"]
+        if isinstance(val, timedelta):
+            total_segundos = int(val.total_seconds())
+            horas = total_segundos // 3600
+            minutos = (total_segundos % 3600) // 60
+            reg["horario"] = time(horas, minutos)
+    return reg
+
+
+# Helper para criptografar senha de forma simples (SHA256)
+def hash_senha(senha: str) -> str:
+    import hashlib
+    return hashlib.sha256(senha.encode('utf-8')).hexdigest()
 
 
 # ==============================================================================
-# 3. ESQUEMAS DE VALIDAÇÃO (Pydantic)
+# 2. ESQUEMAS DE VALIDAÇÃO DE DADOS (Pydantic)
 # ==============================================================================
 
+# Esquema para Login/Cadastro
+class UsuarioBase(BaseModel):
+    username: str = Field(..., min_length=3, max_length=50, description="Nome de usuário")
+    password: str = Field(..., min_length=4, max_length=50, description="Senha do usuário")
+
+# Esquema para criação e retorno de Serviços
+class ServicoBase(BaseModel):
+    nome: str = Field(..., min_length=2, max_length=100, description="Nome do tipo de serviço")
+
+
+class ServicoResponse(ServicoBase):
+    id: int
+
+
+# Esquema para criação e retorno de Barbeiros
+class BarbeiroBase(BaseModel):
+    nome: str = Field(..., min_length=2, max_length=100, description="Nome do barbeiro")
+
+
+class BarbeiroResponse(BarbeiroBase):
+    id: int
+
+
+# Esquema para criação de Agendamentos
 class AgendamentoCreate(BaseModel):
-    """
-    Esquema de validação dos dados de entrada (Request Body) ao criar um agendamento.
-    Usa tipos nativos do Python (date e time) para garantir formatos corretos automáticos.
-    """
-    nome_cliente: str = Field(
-        ..., 
-        min_length=2, 
-        max_length=100, 
-        description="Nome completo do cliente",
-        examples=["Gabriel Silva"]
-    )
-    servico: str = Field(
-        ..., 
-        min_length=2, 
-        max_length=100, 
-        description="Serviço a ser realizado (Ex: Corte Degradê, Barba)",
-        examples=["Corte Degradê"]
-    )
-    data: date = Field(
-        ..., 
-        description="Data do agendamento (Formato: YYYY-MM-DD)",
-        examples=["2026-05-25"]
-    )
-    horario: time = Field(
-        ..., 
-        description="Horário do agendamento (Formato: HH:MM ou HH:MM:SS)",
-        examples=["14:30"]
-    )
+    nome_cliente: str = Field(..., min_length=2, max_length=100, description="Nome completo do cliente")
+    servico: str = Field(..., min_length=2, max_length=100, description="Nome do serviço selecionado")
+    barbeiro: str = Field(..., min_length=2, max_length=100, description="Nome do barbeiro selecionado")
+    data: date = Field(..., description="Data do agendamento (YYYY-MM-DD)")
+    horario: time = Field(..., description="Horário do agendamento (HH:MM)")
 
 
+# Esquema para retorno de Agendamentos (inclui o ID do banco)
 class AgendamentoResponse(AgendamentoCreate):
-    """
-    Esquema de dados de saída (Response Body) para retornar o agendamento cadastrado.
-    Herda os campos de criação e inclui o ID gerado pelo banco.
-    """
-    id: int = Field(..., description="ID identificador único do agendamento no banco de dados")
-
-    class Config:
-        # Habilita a compatibilidade com instâncias de modelos do SQLAlchemy
-        # (permite que o Pydantic leia dados de objetos do banco diretamente)
-        from_attributes = True
+    id: int = Field(..., description="ID único do agendamento no banco de dados")
 
 
 # ==============================================================================
-# 4. CONFIGURAÇÃO DA APLICAÇÃO FASTAPI & MIDDLEWARES
+# 3. CONFIGURAÇÃO DA APLICAÇÃO FASTAPI & MIDDLEWARE CORS
 # ==============================================================================
 
 app = FastAPI(
     title="API de Agendamento - Barbearia",
-    description=(
-        "Sistema de back-end simples para agendamento de serviços de barbearia. "
-        "Desenvolvido com FastAPI, SQLite e SQLAlchemy para projeto de faculdade."
-    ),
-    version="1.0.0"
+    description="Backend acadêmico simplificado utilizando FastAPI e SQL Puro no MySQL.",
+    version="1.2.0"
 )
 
-# Configuração do Middleware de CORS (Cross-Origin Resource Sharing)
-# Permite que aplicações de outras origens (como um front-end em React rodando em localhost)
-# façam requisições HTTP para a API sem serem bloqueadas pelo navegador.
+# Configuração de CORS - Essencial para permitir que seu frontend React
+# consiga fazer requisições a esta API rodando em portas distintas no navegador.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],  # Permite requisições de qualquer origem
     allow_credentials=True,
-    allow_methods=["*"],  # Permite todos os métodos HTTP (GET, POST, etc.)
-    allow_headers=["*"],  # Permite todos os cabeçalhos HTTP
+    allow_methods=["*"],  # Permite todos os métodos HTTP (GET, POST, PUT, DELETE)
+    allow_headers=["*"],  # Permite todos os cabeçalhos
 )
 
 
 # ==============================================================================
-# 5. INJEÇÃO DE DEPENDÊNCIA (Sessão do Banco de Dados)
+# 4. ROTAS / ENDPOINTS DA API (Comandos SQL Puros)
 # ==============================================================================
 
-def get_db():
-    """
-    Dependência responsável por abrir e fechar a conexão com o banco de dados
-    de maneira segura a cada ciclo de requisição/resposta (Request/Response lifecycle).
-    """
-    db = SessionLocal()
+# --- 4.1 ROTAS DE SERVIÇOS (Tabela 'servicos') ---
+
+@app.get(
+    "/servicos", 
+    response_model=List[ServicoResponse],
+    summary="Lista todos os tipos de serviços"
+)
+def listar_servicos():
+    # Abre a conexão física com o banco de dados
+    conn = obter_conexao()
     try:
-        yield db
+        with conn.cursor() as cursor:
+            # Query SQL Pura para selecionar todos os serviços em ordem alfabética
+            cursor.execute("SELECT id, nome FROM servicos ORDER BY nome")
+            return cursor.fetchall()
     finally:
-        db.close()
+        # Garante que a conexão seja fechada de forma segura para liberar recursos do banco
+        conn.close()
 
 
-# ==============================================================================
-# 6. ROTAS / ENDPOINTS DA API
-# ==============================================================================
+@app.post(
+    "/servicos", 
+    response_model=ServicoResponse, 
+    status_code=status.HTTP_201_CREATED,
+    summary="Cadastra um novo tipo de serviço"
+)
+def criar_servico(servico: ServicoBase):
+    nome_limpo = servico.nome.strip()
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            # Query SQL Pura para verificar se o serviço já está cadastrado
+            cursor.execute("SELECT id FROM servicos WHERE nome = %s", (nome_limpo,))
+            if cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Serviço já cadastrado."
+                )
+            
+            # Query SQL Pura para inserir o novo serviço no banco
+            cursor.execute("INSERT INTO servicos (nome) VALUES (%s)", (nome_limpo,))
+            conn.commit()  # Confirma a alteração no MySQL Workbench
+            
+            # Busca e retorna o serviço inserido com seu ID recém-gerado
+            id_gerado = cursor.lastrowid
+            cursor.execute("SELECT id, nome FROM servicos WHERE id = %s", (id_gerado,))
+            return cursor.fetchone()
+    finally:
+        conn.close()
+
+
+@app.put(
+    "/servicos/{id}", 
+    response_model=ServicoResponse,
+    summary="Edita um tipo de serviço existente"
+)
+def editar_servico(id: int, servico: ServicoBase):
+    nome_limpo = servico.nome.strip()
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id FROM servicos WHERE id = %s", (id,))
+            if not cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Serviço não encontrado."
+                )
+            cursor.execute("SELECT id FROM servicos WHERE nome = %s AND id != %s", (nome_limpo, id))
+            if cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Já existe outro serviço com este nome."
+                )
+            cursor.execute("UPDATE servicos SET nome = %s WHERE id = %s", (nome_limpo, id))
+            conn.commit()
+            cursor.execute("SELECT id, nome FROM servicos WHERE id = %s", (id,))
+            return cursor.fetchone()
+    finally:
+        conn.close()
+
+
+@app.delete(
+    "/servicos/{id}", 
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Exclui um tipo de serviço existente"
+)
+def excluir_servico(id: int):
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id FROM servicos WHERE id = %s", (id,))
+            if not cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Serviço não encontrado."
+                )
+            cursor.execute("DELETE FROM servicos WHERE id = %s", (id,))
+            conn.commit()
+            return None
+    finally:
+        conn.close()
+
+
+# --- 4.2 ROTAS DE BARBEIROS (Tabela 'barbeiros') ---
+
+@app.get(
+    "/barbeiros", 
+    response_model=List[BarbeiroResponse],
+    summary="Lista todos os barbeiros"
+)
+def listar_barbeiros():
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id, nome FROM barbeiros ORDER BY nome")
+            return cursor.fetchall()
+    finally:
+        conn.close()
+
+
+@app.post(
+    "/barbeiros", 
+    response_model=BarbeiroResponse, 
+    status_code=status.HTTP_201_CREATED,
+    summary="Cadastra um novo barbeiro"
+)
+def criar_barbeiro(barbeiro: BarbeiroBase):
+    nome_limpo = barbeiro.nome.strip()
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id FROM barbeiros WHERE nome = %s", (nome_limpo,))
+            if cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Barbeiro já cadastrado."
+                )
+            cursor.execute("INSERT INTO barbeiros (nome) VALUES (%s)", (nome_limpo,))
+            conn.commit()
+            id_gerado = cursor.lastrowid
+            cursor.execute("SELECT id, nome FROM barbeiros WHERE id = %s", (id_gerado,))
+            return cursor.fetchone()
+    finally:
+        conn.close()
+
+
+@app.put(
+    "/barbeiros/{id}", 
+    response_model=BarbeiroResponse,
+    summary="Edita um barbeiro existente"
+)
+def editar_barbeiro(id: int, barbeiro: BarbeiroBase):
+    nome_limpo = barbeiro.nome.strip()
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id FROM barbeiros WHERE id = %s", (id,))
+            if not cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Barbeiro não encontrado."
+                )
+            cursor.execute("SELECT id FROM barbeiros WHERE nome = %s AND id != %s", (nome_limpo, id))
+            if cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Já existe outro barbeiro com este nome."
+                )
+            cursor.execute("UPDATE barbeiros SET nome = %s WHERE id = %s", (nome_limpo, id))
+            conn.commit()
+            cursor.execute("SELECT id, nome FROM barbeiros WHERE id = %s", (id,))
+            return cursor.fetchone()
+    finally:
+        conn.close()
+
+
+@app.delete(
+    "/barbeiros/{id}", 
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Exclui um barbeiro existente"
+)
+def excluir_barbeiro(id: int):
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id FROM barbeiros WHERE id = %s", (id,))
+            if not cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Barbeiro não encontrado."
+                )
+            cursor.execute("DELETE FROM barbeiros WHERE id = %s", (id,))
+            conn.commit()
+            return None
+    finally:
+        conn.close()
+
+
+# --- 4.3 ROTAS DE AGENDAMENTOS (Tabela 'agendamentos') ---
+
+@app.get(
+    "/agendamentos", 
+    response_model=List[AgendamentoResponse],
+    summary="Lista todos os agendamentos ou filtra por data"
+)
+def listar_agendamentos(data: Optional[date] = Query(None)):
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            if data:
+                # Query SQL Pura filtrando por data e ordenando por horário com JOINs
+                cursor.execute(
+                    """
+                    SELECT a.id, a.nome_cliente, s.nome AS servico, b.nome AS barbeiro, a.data, a.horario 
+                    FROM agendamentos a
+                    JOIN servicos s ON a.servico_id = s.id
+                    JOIN barbeiros b ON a.barbeiro_id = b.id
+                    WHERE a.data = %s 
+                    ORDER BY a.horario
+                    """,
+                    (data,)
+                )
+            else:
+                # Query SQL Pura para retornar a lista geral completa com JOINs
+                cursor.execute(
+                    """
+                    SELECT a.id, a.nome_cliente, s.nome AS servico, b.nome AS barbeiro, a.data, a.horario 
+                    FROM agendamentos a
+                    JOIN servicos s ON a.servico_id = s.id
+                    JOIN barbeiros b ON a.barbeiro_id = b.id
+                    ORDER BY a.data, a.horario
+                    """
+                )
+            return [formatar_horario_registro(r) for r in cursor.fetchall()]
+    finally:
+        conn.close()
+
 
 @app.post(
     "/agendamentos", 
     response_model=AgendamentoResponse, 
     status_code=status.HTTP_201_CREATED,
-    summary="Cria um novo agendamento",
-    description="Cria um agendamento validando conflitos de data e horário."
+    summary="Cria um novo agendamento"
 )
-def criar_agendamento(agendamento: AgendamentoCreate, db: Session = Depends(get_db)):
-    """
-    Endpoint para agendar um serviço.
-    
-    Regra Crucial: Valida se já existe algum cliente agendado exatamente para o mesmo
-    dia (data) e no mesmo período (horário). Caso exista, retorna um Erro 400.
-    """
-    # Consulta no banco de dados por um registro idêntico em data e horário
-    agendamento_existente = db.query(Agendamento).filter(
-        Agendamento.data == agendamento.data,
-        Agendamento.horario == agendamento.horario
-    ).first()
-
-    # Se encontrar, bloqueia e retorna erro HTTP 400
-    if agendamento_existente:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Horário indisponível para esta data."
-        )
-
+def criar_agendamento(agendamento: AgendamentoCreate):
+    conn = obter_conexao()
     try:
-        # Transforma o schema do Pydantic em modelo SQLAlchemy para persistência
-        novo_agendamento = Agendamento(
-            nome_cliente=agendamento.nome_cliente,
-            servico=agendamento.servico,
-            data=agendamento.data,
-            horario=agendamento.horario
-        )
-        
-        # Salva no banco de dados
-        db.add(novo_agendamento)
-        db.commit()
-        db.refresh(novo_agendamento)  # Atualiza o objeto com o ID gerado pelo SQLite
-        
-        return novo_agendamento
-        
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro interno no servidor ao tentar salvar o agendamento: {str(e)}"
-        )
+        with conn.cursor() as cursor:
+            # Obter servico_id correspondente ao nome do serviço
+            cursor.execute("SELECT id FROM servicos WHERE nome = %s", (agendamento.servico,))
+            servico_reg = cursor.fetchone()
+            if not servico_reg:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Serviço '{agendamento.servico}' não encontrado no sistema."
+                )
+            servico_id = servico_reg["id"]
+
+            # Obter barbeiro_id correspondente ao nome do barbeiro
+            cursor.execute("SELECT id FROM barbeiros WHERE nome = %s", (agendamento.barbeiro,))
+            barbeiro_reg = cursor.fetchone()
+            if not barbeiro_reg:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Barbeiro '{agendamento.barbeiro}' não encontrado no sistema."
+                )
+            barbeiro_id = barbeiro_reg["id"]
+
+            # Query SQL Pura para validar se o barbeiro já possui um agendamento nesta data e horário
+            cursor.execute(
+                "SELECT id FROM agendamentos WHERE data = %s AND horario = %s AND barbeiro_id = %s",
+                (agendamento.data, agendamento.horario, barbeiro_id)
+            )
+            if cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"O barbeiro '{agendamento.barbeiro}' já possui um agendamento neste horário."
+                )
+
+            # Query SQL Pura para inserir o agendamento
+            cursor.execute(
+                "INSERT INTO agendamentos (nome_cliente, servico_id, barbeiro_id, data, horario) VALUES (%s, %s, %s, %s, %s)",
+                (agendamento.nome_cliente, servico_id, barbeiro_id, agendamento.data, agendamento.horario)
+            )
+            conn.commit()  # Persiste os dados de agendamento no MySQL
+            
+            # Retorna o registro criado com o ID auto_increment gerado com JOINs
+            id_gerado = cursor.lastrowid
+            cursor.execute(
+                """
+                SELECT a.id, a.nome_cliente, s.nome AS servico, b.nome AS barbeiro, a.data, a.horario 
+                FROM agendamentos a
+                JOIN servicos s ON a.servico_id = s.id
+                JOIN barbeiros b ON a.barbeiro_id = b.id
+                WHERE a.id = %s
+                """,
+                (id_gerado,)
+            )
+            return formatar_horario_registro(cursor.fetchone())
+    finally:
+        conn.close()
 
 
-@app.get(
-    "/agendamentos", 
-    response_model=List[AgendamentoResponse],
-    summary="Lista todos os agendamentos ou filtra por data",
-    description="Obtém a lista de agendamentos. Se fornecida, filtra os agendamentos para um dia específico."
+@app.put(
+    "/agendamentos/{id}", 
+    response_model=AgendamentoResponse,
+    summary="Edita um agendamento existente"
 )
-def listar_agendamentos(
-    data: Optional[date] = Query(
-        None, 
-        description="Filtro opcional de data no formato YYYY-MM-DD para listar agendamentos do dia."
-    ), 
-    db: Session = Depends(get_db)
-):
-    """
-    Endpoint para listar agendamentos.
+def editar_agendamento(id: int, agendamento: AgendamentoCreate):
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            # Query SQL Pura para verificar se o registro existe
+            cursor.execute("SELECT id FROM agendamentos WHERE id = %s", (id,))
+            if not cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Agendamento não encontrado."
+                )
+
+            # Obter servico_id correspondente ao nome do serviço
+            cursor.execute("SELECT id FROM servicos WHERE nome = %s", (agendamento.servico,))
+            servico_reg = cursor.fetchone()
+            if not servico_reg:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Serviço '{agendamento.servico}' não encontrado no sistema."
+                )
+            servico_id = servico_reg["id"]
+
+            # Obter barbeiro_id correspondente ao nome do barbeiro
+            cursor.execute("SELECT id FROM barbeiros WHERE nome = %s", (agendamento.barbeiro,))
+            barbeiro_reg = cursor.fetchone()
+            if not barbeiro_reg:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Barbeiro '{agendamento.barbeiro}' não encontrado no sistema."
+                )
+            barbeiro_id = barbeiro_reg["id"]
+
+            # Query SQL Pura para verificar se a nova data e horário geram conflitos com outros agendamentos do mesmo barbeiro
+            cursor.execute(
+                "SELECT id FROM agendamentos WHERE data = %s AND horario = %s AND barbeiro_id = %s AND id != %s",
+                (agendamento.data, agendamento.horario, barbeiro_id, id)
+            )
+            if cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"O barbeiro '{agendamento.barbeiro}' já possui um agendamento neste horário."
+                )
+
+            # Query SQL Pura para atualizar os dados do agendamento
+            cursor.execute(
+                "UPDATE agendamentos SET nome_cliente = %s, servico_id = %s, barbeiro_id = %s, data = %s, horario = %s WHERE id = %s",
+                (agendamento.nome_cliente, servico_id, barbeiro_id, agendamento.data, agendamento.horario, id)
+            )
+            conn.commit()  # Confirma a atualização no MySQL
+            
+            # Retorna o registro editado atualizado com JOINs
+            cursor.execute(
+                """
+                SELECT a.id, a.nome_cliente, s.nome AS servico, b.nome AS barbeiro, a.data, a.horario 
+                FROM agendamentos a
+                JOIN servicos s ON a.servico_id = s.id
+                JOIN barbeiros b ON a.barbeiro_id = b.id
+                WHERE a.id = %s
+                """,
+                (id,)
+            )
+            return formatar_horario_registro(cursor.fetchone())
+    finally:
+        conn.close()
+
+
+@app.delete(
+    "/agendamentos/{id}", 
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Exclui um agendamento existente"
+)
+def excluir_agendamento(id: int):
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            # Query SQL Pura para validar existência do registro
+            cursor.execute("SELECT id FROM agendamentos WHERE id = %s", (id,))
+            if not cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Agendamento não encontrado."
+                )
+            
+            # Query SQL Pura para deletar o registro do banco
+            cursor.execute("DELETE FROM agendamentos WHERE id = %s", (id,))
+            conn.commit()  # Confirma a deleção física no MySQL
+            return None
+    finally:
+        conn.close()
+
+
+# --- 4.4 ROTAS DE AUTENTICAÇÃO (Tabela 'usuarios') ---
+
+@app.post(
+    "/registrar", 
+    status_code=status.HTTP_201_CREATED,
+    summary="Registra um novo usuário"
+)
+def registrar_usuario(usuario: UsuarioBase):
+    username_limpo = usuario.username.strip().lower()
+    senha_hash = hash_senha(usuario.password)
     
-    - Caso o parâmetro 'data' seja passado, filtra os agendamentos daquele dia.
-    - Caso contrário, retorna todos os agendamentos registrados no sistema.
-    """
-    query = db.query(Agendamento)
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            # Verifica se o usuário já existe
+            cursor.execute("SELECT id FROM usuarios WHERE username = %s", (username_limpo,))
+            if cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Este nome de usuário já está sendo utilizado."
+                )
+            
+            # Insere o novo usuário
+            cursor.execute(
+                "INSERT INTO usuarios (username, password) VALUES (%s, %s)",
+                (username_limpo, senha_hash)
+            )
+            conn.commit()
+            return {"message": "Usuário registrado com sucesso!", "username": username_limpo}
+    finally:
+        conn.close()
+
+
+@app.post(
+    "/login", 
+    summary="Autentica um usuário existente"
+)
+def login_usuario(usuario: UsuarioBase):
+    username_limpo = usuario.username.strip().lower()
+    senha_hash = hash_senha(usuario.password)
     
-    # Aplica o filtro de data se for informado na URL
-    if data:
-        query = query.filter(Agendamento.data == data)
-        
-    # Retorna os resultados ordenados por data e depois por horário para melhor legibilidade
-    return query.order_by(Agendamento.data, Agendamento.horario).all()
+    conn = obter_conexao()
+    try:
+        with conn.cursor() as cursor:
+            # Busca o usuário com username e senha correspondentes
+            cursor.execute(
+                "SELECT id FROM usuarios WHERE username = %s AND password = %s",
+                (username_limpo, senha_hash)
+            )
+            if not cursor.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Usuário ou senha incorretos."
+                )
+            
+            return {"status": "success", "username": username_limpo}
+    finally:
+        conn.close()
+
+
+# ==============================================================================
+# 5. INICIALIZAÇÃO PROGRAMÁTICA DO SERVIDOR
+# ==============================================================================
+if __name__ == "__main__":
+    import uvicorn
+    # Inicializa o Uvicorn apontando para a aplicação com reload automático ativo
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

@@ -1,16 +1,43 @@
-# React + Vite
+# 👻 GHAST Studio — Front-end Web 🖥️✨
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Este diretório contém o front-end web da plataforma **Ghast Studio**, um sistema de agendamento premium para barbearias e estúdios de beleza.
 
-Currently, two official plugins are available:
+Desenvolvida com **React**, **Vite** e **Tailwind CSS**, a interface adota uma estética monocromática ultra-moderna de luxo com suporte nativo a temas Claro e Escuro, transições fluidas e um design totalmente responsivo projetado para oferecer a melhor experiência tanto em computadores quanto em dispositivos móveis.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## 🛠️ Tecnologias Principais
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+* **React 18**: Biblioteca base para componentes reativos e interfaces declarativas.
+* **Vite**: Bundler e ambiente de desenvolvimento de alta velocidade.
+* **Tailwind CSS**: Estilização baseada em utilitários para criar layouts dinâmicos e adaptativos.
+* **Heroicons**: Ícones de alta fidelidade e traço minimalista.
+* **SVG Dinâmico**: Logotipo vetorial oficial integrado nativamente e favicon adaptativo ao tema do navegador.
 
-## Expanding the ESLint configuration
+---
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## 🚀 Como Executar
+
+Certifique-se de que o back-end do sistema (FastAPI) já esteja em execução na porta `8000` (`http://localhost:8000`).
+
+1. **Instale as dependências:**
+   ```bash
+   npm install
+   ```
+
+2. **Inicie o servidor de desenvolvimento:**
+   ```bash
+   npm run dev
+   ```
+   A aplicação estará acessível em **`http://localhost:5173`**.
+
+3. **Gerar Build de Produção:**
+   ```bash
+   npm run build
+   ```
+   Os arquivos otimizados e minificados para deploy serão gerados na pasta `/dist`.
+
+---
+
+## 🔗 Documentação Completa
+Para ver os detalhes sobre a arquitetura do banco de dados, configuração do back-end FastAPI e endpoints disponíveis, consulte o **[README principal na raiz do projeto](file:///../README.md)**.

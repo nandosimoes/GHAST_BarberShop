@@ -1,157 +1,114 @@
-# Back-end: Sistema de Agendamento de Barbearia 🪒💈
+# 👻 GHAST Studio — Sistema de Agendamento Premium 🪒💈
 
-Este repositório contém o back-end completo de um sistema de agendamentos para barbearia, desenvolvido em Python para um projeto acadêmico. A aplicação utiliza **FastAPI** para o servidor e rotas da API, **SQLite** como banco de dados relacional local e **SQLAlchemy** como ORM.
+O **Ghast Studio** é um sistema completo e de alta performance de agendamentos online para barbearias e estúdios de beleza. O projeto é composto por uma API robusta e veloz em **FastAPI (Python)** no back-end e uma interface web minimalista, responsiva e de altíssimo luxo desenvolvida em **React (Vite + Tailwind CSS)** no front-end.
+
+Toda a plataforma adota uma identidade visual monocromática (preto, cinzas e branco) com foco em tipografia moderna, profundidade tridimensional e ausência de contornos ásperos, entregando uma experiência de usuário premium tanto no modo claro quanto no modo escuro.
+
+---
+
+## 🌟 Diferenciais e Funcionalidades Visuais
+
+### 1. Navegação Lateral Moderna (Sidebar Navigation)
+* **Design Focado:** Eliminamos cabeçalhos horizontais volumosos em favor de uma **Sidebar Vertical** fixa (`w-64`) elegante.
+* **Tudo em um só lugar:** O logotipo oficial, abas de navegação principal (Agendamentos, Barbeiros, Serviços), informações do usuário autenticado, alternador de temas e botão de logout estão integrados de forma limpa.
+* **Gaveta Responsiva Mobile:** Em dispositivos móveis, a barra se recolhe automaticamente e pode ser acessada por meio de um menu de gaveta (*drawer*) fluido com efeito de desfoque de fundo (*backdrop-blur*).
+
+### 2. Sistema Monocromático de Light & Dark Theme
+* **Tema Escuro Profundo:** Baseado em tons de preto puro (`#000000`) e cinzas carvão (`#18181b`), simulando painéis digitais de luxo.
+* **Tema Claro Premium:** Construído com branco-neve, cinzas acetinados e off-white (`bg-zinc-50`), garantindo legibilidade e elegância sob luz natural.
+* **Seletor Sun/Moon Inteligente:** Um botão interativo com ícones reativos permite a troca de tema instantaneamente com persistência no `localStorage`.
+* **Favicon SVG Adaptativo:** O logo do estúdio na aba do navegador muda automaticamente de cor (branco ou cinza-escuro) dependendo do tema do sistema operacional/navegador do usuário.
+
+### 3. Remoção Completa de Bordas (Border-free Glassmorphism)
+* Redesenhamos cartões de KPIs, modais, tabelas e formulários para remover bordas brancas e cinzas marcantes. A separação dos componentes agora ocorre de forma orgânica através de sombras sofisticadas, profundidade de fundo e contrastes harmônicos.
+
+### 4. Gestão Completa de Barbearia (Admin & Client)
+* **Fila de Atendimento:** Painel interativo para visualizar agendamentos por data, atualizar status e remover marcações.
+* **Formulário Dinâmico:** Agendamento rápido de clientes com validação inteligente contra conflitos de horários ocupados.
+* **CRUD de Barbeiros:** Cadastro, edição e visualização da equipe de profissionais da casa.
+* **CRUD de Serviços:** Configuração do catálogo de serviços oferecidos com nome, preços e especificações.
+
+---
 
 ## 🛠️ Tecnologias Utilizadas
 
-- **Linguagem:** Python 3.10+
-- **Framework Web:** FastAPI (documentação interativa nativa via Swagger UI)
-- **Banco de Dados:** SQLite (arquivo local `database.db` criado automaticamente)
-- **ORM:** SQLAlchemy (mapeamento objeto-relacional e gerenciamento de transações)
-- **Validação de Dados:** Pydantic (validação forte de tipos e formatos em tempo de execução)
+### Back-end (Python)
+* **FastAPI:** Framework web assíncrono de alto desempenho.
+* **SQLAlchemy:** ORM potente para mapeamento relacional e transações seguras.
+* **MySQL:** Banco de dados relacional (gerenciável via SQL Workbench).
+* **Pydantic:** Validação robusta de payloads de requisição e tipos de dados.
+* **Uvicorn:** Servidor ASGI para produção e desenvolvimento.
+
+### Front-end (React)
+* **React 18 & Vite:** Tooling ultra-rápido para desenvolvimento moderno de aplicações Single Page.
+* **Tailwind CSS:** Framework utilitário para estilização e design system premium adaptativo.
+* **SVG de Alta Fidelidade:** Integração nativa do logotipo do fantasma do **Ghast Studio** com renderização vetorial cristalina.
 
 ---
 
-## 🚀 Como Executar o Projeto
+## ⚙️ Configuração e Execução do Sistema
 
-Siga os passos abaixo para preparar o ambiente virtual, instalar as dependências e iniciar o servidor de desenvolvimento local.
+Siga o passo a passo para rodar tanto o servidor de banco de dados quanto as aplicações back-end e front-end na sua máquina local:
 
-### 1. Criar o Ambiente Virtual (Recomendado)
+### 1. Banco de Dados MySQL
+A conexão está configurada no arquivo `main.py` com as credenciais padrão do MySQL local:
+* **Host:** `localhost`
+* **Porta:** `3306`
+* **Usuário:** `root`
+* **Senha:** `1!Acesso#9` (codificada na string de conexão como `1!Acesso%239` devido ao caractere `#`)
+* **Base de Dados:** `agendamento_barbearia`
 
-No terminal, navegue até a pasta do projeto `agendamento_servico` e execute o comando correspondente ao seu sistema operacional:
-
-**No Windows (PowerShell):**
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-```
-
-**No Linux/macOS:**
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
+**Passo a passo no MySQL Workbench:**
+1. Abra o **MySQL Workbench** e conecte-se à sua instância local.
+2. Acesse **File -> Open SQL Script...** e abra o arquivo `schema.sql` (localizado na raiz deste repositório).
+3. Pressione `Ctrl + Shift + Enter` ou clique no botão do **raio** para executar o script. Isso criará o banco e as tabelas necessárias de forma limpa.
 
 ---
 
-### 2. Instalar as Dependências
+### 2. Executando o Back-end (FastAPI)
+Abra uma janela de terminal na raiz do projeto e siga as instruções:
 
-Com o ambiente virtual ativo, instale as bibliotecas necessárias listadas em `requirements.txt`:
-
-```bash
-pip install -r requirements.txt
-```
-
----
-
-### 3. Iniciar o Servidor FastAPI
-
-Execute o comando a seguir para iniciar o servidor local com recarregamento automático (recarrega a API toda vez que você salvar o código):
-
-```bash
-uvicorn main:app --reload
-```
-
-Após rodar o comando, o servidor estará ativo em: **`http://127.0.0.1:8000`**
-E um arquivo chamado **`database.db`** será gerado automaticamente na raiz do projeto contendo a tabela de agendamentos.
+1. **Instale as dependências exigidas:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. **Inicie o servidor local:**
+   ```bash
+   python main.py
+   ```
+   * O servidor FastAPI estará ativo em: **`http://127.0.0.1:8000`**
+   * Acesse a documentação visual interativa (Swagger UI) para testar os endpoints em: **`http://127.0.0.1:8000/docs`**
 
 ---
 
-## 📖 Documentação Interativa (Swagger UI)
+### 3. Executando o Front-end (React + Vite)
+Abra outra janela de terminal na pasta `/frontend` e siga as instruções:
 
-O FastAPI fornece uma documentação visual e interativa automática. Com o servidor rodando, abra o seu navegador de preferência e acesse:
-
-👉 **[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)**
-
-Nesta página, você pode testar diretamente o envio de requisições POST e GET, visualizar schemas e validar retornos da API em tempo real!
-
----
-
-## 📡 Endpoints da API
-
-### 1. Criar um Agendamento
-- **Método:** `POST`
-- **Rota:** `/agendamentos`
-- **Cabeçalho:** `Content-Type: application/json`
-- **Corpo da Requisição (JSON):**
-```json
-{
-  "nome_cliente": "Ruan Oliveira",
-  "servico": "Corte de Cabelo e Barba",
-  "data": "2026-05-25",
-  "horario": "14:30"
-}
-```
-
-#### 🛡️ Regra de Negócio Crucial:
-Se você tentar enviar um novo agendamento com a **mesma data e o mesmo horário** de um agendamento já existente, a API bloqueará a criação e retornará um **erro HTTP 400 (Bad Request)**:
-```json
-{
-  "detail": "Horário indisponível para esta data."
-}
-```
+1. **Instale as dependências do Node.js:**
+   ```bash
+   npm install
+   ```
+2. **Inicie o servidor de desenvolvimento Vite:**
+   ```bash
+   npm run dev
+   ```
+   * O front-end abrirá automaticamente ou poderá ser acessado em: **`http://localhost:5173`**
+   * Para compilar o pacote estático otimizado de produção, execute: `npm run build`
 
 ---
 
-### 2. Listar Agendamentos
-- **Método:** `GET`
-- **Rota:** `/agendamentos`
-- **Parâmetro Opcional (Query Parameter):** `data` (no formato `YYYY-MM-DD`)
+## 📡 Endpoints Principais da API
 
-- **Exemplo 1 - Listar tudo (sem filtros):**
-  `GET http://127.0.0.1:8000/agendamentos`
-
-- **Exemplo 2 - Listar apenas os agendamentos do dia 25/05/2026:**
-  `GET http://127.0.0.1:8000/agendamentos?data=2026-05-25`
-
----
-
-## 🌱 Povoando o Banco de Dados com Dados Fictícios (Seed)
-
-Para facilitar os testes no seu front-end React, fornecemos um script chamado `seed.py` para popular o banco de dados `database.db` com 5 agendamentos fictícios distribuídos para o dia **25/05/2026**.
-
-Com o ambiente virtual ativado, execute o seguinte comando no terminal:
-
-```bash
-python seed.py
-```
-
-Isso cadastrará automaticamente os seguintes horários de exemplo:
-- **09:00** - Carlos Eduardo (Corte de Cabelo)
-- **10:00** - Rodrigo Souza (Barba Completa)
-- **11:30** - Gustavo Lima (Combo Cabelo e Barba)
-- **14:00** - Marcelo Vieira (Corte de Cabelo)
-- **16:00** - Thiago Santos (Acabamento)
-
-O script possui verificação de conflitos inteligente e não inserirá duplicatas caso seja rodado mais de uma vez.
+* **`POST /registrar`:** Cria uma nova conta administrativa.
+* **`POST /login`:** Autentica e inicia uma sessão administrativa segura.
+* **`GET /agendamentos?data=YYYY-MM-DD`:** Retorna todos os agendamentos cadastrados para o dia escolhido.
+* **`POST /agendamentos`:** Cadastra um novo agendamento na fila.
+* **`PUT /agendamentos/{id}`:** Modifica dados de uma reserva existente por ID.
+* **`DELETE /agendamentos/{id}`:** Cancela um agendamento.
+* **`GET /barbeiros` & `POST /barbeiros`:** Gerencia a equipe de barbeiros do estúdio.
+* **`GET /servicos` & `POST /servicos`:** Gerencia o cardápio de serviços oferecidos.
 
 ---
 
-## 🧪 Testando via cURL (Exemplos no Terminal)
-
-Se quiser testar os endpoints diretamente usando o terminal (com o servidor rodando), você pode utilizar os comandos cURL abaixo:
-
-### Criar Agendamento (Sucesso):
-```bash
-curl -X 'POST' \
-  'http://127.0.0.1:8000/agendamentos' \
-  -H 'accept: application/json' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "nome_cliente": "Ruan Oliveira",
-  "servico": "Corte de Cabelo",
-  "data": "2026-05-25",
-  "horario": "15:00"
-}'
-```
-
-### Criar Agendamento Conflitante (Erro 400):
-Execute o mesmo comando acima pela segunda vez. A API deve retornar:
-```json
-{"detail":"Horário indisponível para esta data."}
-```
-
-### Listar com Filtro de Data:
-```bash
-curl -X 'GET' 'http://127.0.0.1:8000/agendamentos?data=2026-05-25' -H 'accept: application/json'
-```
+## 👥 Créditos e Autores
+Sistema desenhado e desenvolvido como projeto acadêmico de alta fidelidade para automação de barbearias e salões de beleza de alto padrão.
