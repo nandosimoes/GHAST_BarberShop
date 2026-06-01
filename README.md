@@ -1,8 +1,14 @@
+# 🗃️ Documentação MIRO (Métodos ágil)
+
+LINK DOCUMENTAÇÂO MIRO: https://miro.com/welcomeonboard/QXZ4cG45OXZjSjZBbGJlZUhPandNMEhrVkpvNEZaWUc5ZmcvWXB6S3dPMGdmWkFjQ29RYS9jOEZGbVlDNDh3ZW51MHBYQnpZQ09uWTVpRVBKWUNHOFp3Q3VuSVppc2Y0SzNLUm9VdVI3NGNKdndjNEJHMHpGeVdTdUlMU1hQUzVQdGo1ZEV3bUdPQWRZUHQzSGl6V2NBPT0hdjE=?share_link_id=341634507381
+
+
 # 👻 GHAST Studio — Sistema de Agendamento Premium 🪒💈
 
 O **Ghast Studio** é um sistema completo e de alta performance de agendamentos online para barbearias e estúdios de beleza. O projeto é composto por uma API robusta e veloz em **FastAPI (Python)** no back-end e uma interface web minimalista, responsiva e de altíssimo luxo desenvolvida em **React (Vite + Tailwind CSS)** no front-end.
 
 Toda a plataforma adota uma identidade visual monocromática (preto, cinzas e branco) com foco em tipografia moderna, profundidade tridimensional e ausência de contornos ásperos, entregando uma experiência de usuário premium tanto no modo claro quanto no modo escuro.
+
 
 ---
 
