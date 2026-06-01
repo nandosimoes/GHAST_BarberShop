@@ -1,8 +1,3 @@
-# 🗃️ Documentação MIRO (Métodos ágil)
-
-LINK DOCUMENTAÇÂO MIRO: https://miro.com/welcomeonboard/QXZ4cG45OXZjSjZBbGJlZUhPandNMEhrVkpvNEZaWUc5ZmcvWXB6S3dPMGdmWkFjQ29RYS9jOEZGbVlDNDh3ZW51MHBYQnpZQ09uWTVpRVBKWUNHOFp3Q3VuSVppc2Y0SzNLUm9VdVI3NGNKdndjNEJHMHpGeVdTdUlMU1hQUzVQdGo1ZEV3bUdPQWRZUHQzSGl6V2NBPT0hdjE=?share_link_id=341634507381
-
-
 # 👻 GHAST Studio — Sistema de Agendamento Premium 🪒💈
 
 O **Ghast Studio** é um sistema completo e de alta performance de agendamentos online para barbearias e estúdios de beleza. O projeto é composto por uma API robusta e veloz em **FastAPI (Python)** no back-end e uma interface web minimalista, responsiva e de altíssimo luxo desenvolvida em **React (Vite + Tailwind CSS)** no front-end.
@@ -49,6 +44,18 @@ Toda a plataforma adota uma identidade visual monocromática (preto, cinzas e br
 * **React 18 & Vite:** Tooling ultra-rápido para desenvolvimento moderno de aplicações Single Page.
 * **Tailwind CSS:** Framework utilitário para estilização e design system premium adaptativo.
 * **SVG de Alta Fidelidade:** Integração nativa do logotipo do fantasma do **Ghast Studio** com renderização vetorial cristalina.
+
+---
+
+# 🗃️ Documentação FIGMA (Métodos ágil)
+
+LINK DOCUMENTAÇÂO FIGMA: https://www.figma.com/proto/PX6Y6V0qNwkXcOBg9WOrrg/Ghast?node-id=3-12&viewport=266%2C395%2C0.16&t=IDFSb09jXlWvBj1N-1&scaling=contain&content-scaling=fixed&page-id=0%3A1
+
+---
+
+# 🗃️ Documentação MIRO (Métodos ágil)
+
+LINK DOCUMENTAÇÂO MIRO: https://miro.com/welcomeonboard/QXZ4cG45OXZjSjZBbGJlZUhPandNMEhrVkpvNEZaWUc5ZmcvWXB6S3dPMGdmWkFjQ29RYS9jOEZGbVlDNDh3ZW51MHBYQnpZQ09uWTVpRVBKWUNHOFp3Q3VuSVppc2Y0SzNLUm9VdVI3NGNKdndjNEJHMHpGeVdTdUlMU1hQUzVQdGo1ZEV3bUdPQWRZUHQzSGl6V2NBPT0hdjE=?share_link_id=341634507381
 
 ---
 
